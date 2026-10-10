@@ -1,0 +1,7 @@
+# Secrets: never commit these
+config.json
+credentials.json
+token.json
+
+.venv/
+__pycache__/

@@ -1,0 +1,10 @@
+{
+  "canvas_url": "https://yourschool.instructure.com",
+  "canvas_token": "paste-your-canvas-access-token-here",
+  "calendar_name": "Canvas Assignments",
+  "reminder_minutes": [1440, 120],
+  "event_minutes": 30,
+  "days_back": 7,
+  "days_ahead": 120,
+  "skip_courses": []
+}
