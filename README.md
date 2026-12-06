@@ -8,6 +8,8 @@ before, so no deadline sneaks up on me.
   are no duplicates.
 - If a teacher moves a due date, the event moves too.
 - Once I submit something, its title gets a ✅ and the reminders turn off.
+- It can also email me "submitted" for each assignment I turn in, so an AI
+  assistant reading my inbox knows what's already done.
 - If I delete an event, it stays deleted (handy for optional assignments).
 - Everything goes on its own calendar, so it can be hidden, recolored, or
   deleted without touching my other events.
@@ -71,6 +73,36 @@ schtasks /create /tn "Canvas Calendar Sync" /sc hourly /tr "\"%CD%\.venv\Scripts
 
 To remove it: `schtasks /delete /tn "Canvas Calendar Sync"`.
 
+### 5. "Submitted" emails (optional)
+
+When an assignment changes to submitted in Canvas, the next sync sends you an
+email like this:
+
+> **[Canvas Submitted] ENG 101: Essay 2**
+> This assignment is submitted on Canvas. No need to work on it.
+> Course, assignment, due date, time you submitted, link
+
+Every email starts with `[Canvas Submitted]`, so an assistant (or you) can
+search for that to see everything you've turned in.
+
+1. In Google Cloud, **APIs & Services → Library**: search for **Gmail API**
+   and enable it (same project as before).
+2. In `config.json`, set `notify_email` to the address the emails should go
+   to, e.g. `"notify_email": "you@example.com"`.
+3. Run `python canvas_sync.py` once by hand. A browser opens to sign in to
+   Google again, this time also allowing it to **send email**. The email is
+   sent from your Google account.
+
+Good to know:
+- The email arrives at the next sync, not the instant you click Submit. With
+  the hourly task that's within an hour. To check more often, use
+  `/sc minute /mo 15` instead of `/sc hourly` in step 4.
+- The first run sends one email listing everything you've already submitted
+  (within `days_back`), then one email per new submission after that.
+- Each assignment is emailed only once. The list of emailed ones is kept in
+  `emailed.json`; delete that file to start over.
+- Leave `notify_email` empty (`""`) to turn emails off.
+
 ## Settings (`config.json`)
 
 | Setting | Meaning |
@@ -80,6 +112,7 @@ To remove it: `schtasks /delete /tn "Canvas Calendar Sync"`.
 | `event_minutes` | Length of the calendar block that ends at the deadline |
 | `days_back` / `days_ahead` | Which due dates to sync, relative to today |
 | `skip_courses` | Course names or codes to ignore, e.g. `["HOMEROOM"]` |
+| `notify_email` | Where to send "submitted" emails; empty turns them off |
 
 ## Privacy
 

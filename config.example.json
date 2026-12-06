@@ -6,5 +6,6 @@
   "event_minutes": 30,
   "days_back": 7,
   "days_ahead": 120,
-  "skip_courses": []
+  "skip_courses": [],
+  "notify_email": ""
 }

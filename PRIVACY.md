@@ -13,11 +13,15 @@ Google Calendar.
 - **Google Calendar:** it creates a calendar named "Canvas Assignments" and
   adds, updates, and reads events on that calendar. It also reads the user's
   primary calendar time zone so the new calendar uses the same one.
+- **Gmail (optional):** only if the user sets `notify_email`, it sends an
+  email from the user's own account to that address when an assignment is
+  submitted. It can only send; it cannot read the user's email.
 
 ## How the data is used
 
 The data is used only to create and update assignment events on the user's
-own Google Calendar.
+own Google Calendar, and optionally to email the user when an assignment is
+submitted.
 
 ## Where the data is stored
 

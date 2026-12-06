@@ -3,5 +3,8 @@ config.json
 credentials.json
 token.json
 
+# Personal data
+emailed.json
+
 .venv/
 __pycache__/

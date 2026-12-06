@@ -12,6 +12,8 @@ event, so running again updates events instead of creating duplicates.
                                    reminders are removed.
   - You deleted the event       -> it stays deleted (use this to dismiss
                                    assignments you don't care about).
+  - You just submitted it       -> if "notify_email" is set in config.json,
+                                   you get one email saying it's submitted.
 
 Usage:
   python canvas_sync.py             sync now
@@ -19,9 +21,11 @@ Usage:
 """
 
 import argparse
+import base64
 import json
 import sys
 from datetime import datetime, timedelta, timezone
+from email.message import EmailMessage
 from pathlib import Path
 
 import requests
@@ -30,7 +34,10 @@ HERE = Path(__file__).parent
 CONFIG_FILE = HERE / "config.json"
 GOOGLE_CLIENT_FILE = HERE / "credentials.json"   # downloaded from Google Cloud
 GOOGLE_TOKEN_FILE = HERE / "token.json"          # created after first sign-in
-SCOPES = ["https://www.googleapis.com/auth/calendar"]
+EMAILED_FILE = HERE / "emailed.json"             # submissions already emailed
+CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar"
+GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
+EMAIL_SUBJECT_PREFIX = "[Canvas Submitted]"
 
 SUBMITTED_STATES = {"submitted", "graded", "pending_review"}
 
@@ -117,15 +124,16 @@ def collect_assignments(canvas, config):
 
 # ------------------------------------------------------------ Google side
 
-def google_service():
+def google_credentials(scopes):
     from google.auth.transport.requests import Request
     from google.oauth2.credentials import Credentials
     from google_auth_oauthlib.flow import InstalledAppFlow
-    from googleapiclient.discovery import build
 
     creds = None
     if GOOGLE_TOKEN_FILE.exists():
-        creds = Credentials.from_authorized_user_file(str(GOOGLE_TOKEN_FILE), SCOPES)
+        creds = Credentials.from_authorized_user_file(str(GOOGLE_TOKEN_FILE))
+        if not creds.has_scopes(scopes):
+            creds = None               # new permission needed: sign in again
     if not creds or not creds.valid:
         if creds and creds.expired and creds.refresh_token:
             creds.refresh(Request())
@@ -134,10 +142,10 @@ def google_service():
                 sys.exit("credentials.json not found. Follow the Google "
                          "setup steps in the README.")
             flow = InstalledAppFlow.from_client_secrets_file(
-                str(GOOGLE_CLIENT_FILE), SCOPES)
+                str(GOOGLE_CLIENT_FILE), scopes)
             creds = flow.run_local_server(port=0)   # opens a browser once
         GOOGLE_TOKEN_FILE.write_text(creds.to_json(), encoding="utf-8")
-    return build("calendar", "v3", credentials=creds, cache_discovery=False)
+    return creds
 
 
 def find_or_create_calendar(service, name):
@@ -237,6 +245,61 @@ def sync(service, calendar_id, assignments, dry_run):
     return counts
 
 
+# ------------------------------------------------- "Submitted" emails
+
+def load_emailed():
+    if EMAILED_FILE.exists():
+        return json.loads(EMAILED_FILE.read_text(encoding="utf-8"))
+    return {}
+
+
+def newly_submitted(assignments, emailed):
+    """Submitted assignments that haven't been emailed about yet."""
+    return [(c, a, due) for c, a, due, _ in assignments
+            if is_submitted(a)
+            and f"{a['course_id']}-{a['id']}" not in emailed]
+
+
+def email_line(course_name, a, due):
+    sub = a.get("submission") or {}
+    when = sub.get("submitted_at")
+    when = f"{parse_time(when).astimezone():%a %b %d %I:%M %p}" if when else "unknown"
+    return "\n".join([
+        f"Course: {course_name}",
+        f"Assignment: {a['name']}",
+        f"Due: {due.astimezone():%a %b %d %I:%M %p}",
+        f"Submitted: {when}",
+        a.get("html_url", ""),
+    ])
+
+
+def build_email(to, items):
+    if len(items) == 1:
+        course_name, a, _ = items[0]
+        subject = f"{EMAIL_SUBJECT_PREFIX} {course_name}: {a['name']}"
+    else:
+        subject = f"{EMAIL_SUBJECT_PREFIX} {len(items)} assignments submitted"
+    intro = ("This assignment is submitted on Canvas. No need to work on it."
+             if len(items) == 1 else
+             "These assignments are submitted on Canvas. No need to work on them.")
+    msg = EmailMessage()
+    msg["To"] = to
+    msg["Subject"] = subject
+    msg.set_content(intro + "\n\n" + "\n\n".join(email_line(*i) for i in items))
+    return msg
+
+
+def send_submitted_email(gmail, to, items):
+    msg = build_email(to, items)
+    raw = base64.urlsafe_b64encode(msg.as_bytes()).decode()
+    gmail.users().messages().send(userId="me", body={"raw": raw}).execute()
+    emailed = load_emailed()
+    for _, a, _ in items:
+        emailed[f"{a['course_id']}-{a['id']}"] = (a.get("submission") or {}).get("submitted_at")
+    EMAILED_FILE.write_text(json.dumps(emailed, indent=2), encoding="utf-8")
+    print(f"Emailed {to}: {msg['Subject']}")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Sync Canvas assignments to Google Calendar.")
     parser.add_argument("--dry-run", action="store_true",
@@ -253,18 +316,33 @@ def main():
     prepared = [(c, a, due, build_event(c, a, due, config)) for c, a, due in found]
     print(f"\nFound {len(prepared)} assignments with due dates.")
 
+    notify_email = config.get("notify_email", "").strip()
+    to_email = newly_submitted(prepared, load_emailed()) if notify_email else []
+
     if args.dry_run:
         for _, a, due, body in prepared:
             print(f"  {due.astimezone():%a %b %d %I:%M %p}  {body['summary']}")
-        print("\nDry run: Google Calendar was not changed.")
+        for course_name, a, _ in to_email:
+            print(f"  would email: submitted {course_name}: {a['name']}")
+        print("\nDry run: Google Calendar was not changed and no email was sent.")
         return
 
-    service = google_service()
+    from googleapiclient.discovery import build
+    scopes = [CALENDAR_SCOPE] + ([GMAIL_SEND_SCOPE] if notify_email else [])
+    creds = google_credentials(scopes)
+    service = build("calendar", "v3", credentials=creds, cache_discovery=False)
     calendar_id = find_or_create_calendar(
         service, config.get("calendar_name", "Canvas Assignments"))
     counts = sync(service, calendar_id, prepared, dry_run=False)
     print("\nDone: {added} added, {updated} updated, {unchanged} unchanged, "
           "{dismissed} you deleted.".format(**counts))
+
+    if to_email:
+        gmail = build("gmail", "v1", credentials=creds, cache_discovery=False)
+        try:
+            send_submitted_email(gmail, notify_email, to_email)
+        except Exception as err:       # keep the calendar sync working
+            print(f"Could not send the 'submitted' email (will retry next run): {err}")
 
 
 if __name__ == "__main__":
