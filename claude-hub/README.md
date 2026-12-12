@@ -7,6 +7,22 @@ Click **Add to Claude** and the install command is copied for you. Paste it and 
 
 No install or build needed. Just open `index.html` in your browser.
 
+Or run a tiny local server (needed for the copy button in some browsers):
+
+```
+cd claude-hub
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000.
+
+## Put it online
+
+The workflow in `.github/workflows/claude-hub-pages.yml` publishes this folder to GitHub Pages
+every time `main` changes. One-time setup: in the repo, go to **Settings > Pages** and set
+**Source** to **GitHub Actions**. The site will be at
+`https://rehaan12355.github.io/canvas-calendar/`.
+
 ## Add a new item
 
 Open `catalog.js`, copy one of the entries, and change the name, description and commands.

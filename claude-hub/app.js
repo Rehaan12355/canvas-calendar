@@ -8,13 +8,24 @@ const TYPE_LABELS = { plugin: "Plugin", skill: "Skill", mcp: "Connector" };
 
 let activeType = "all";
 let currentCommand = "";
+let lastFocus = null;
+
+// Show how many items are in each tab, e.g. "Skills (3)".
+function updateTabCounts() {
+  tabs.querySelectorAll("button").forEach((b) => {
+    const t = b.dataset.type;
+    const n = t === "all" ? CATALOG.length : CATALOG.filter((i) => i.type === t).length;
+    if (!b.dataset.label) b.dataset.label = b.textContent;
+    b.innerHTML = `${b.dataset.label} <span class="count">${n}</span>`;
+  });
+}
 
 // Show the cards that match the search box and the chosen tab.
 function render() {
   const q = search.value.trim().toLowerCase();
   const items = CATALOG.filter((item) => {
     const typeOk = activeType === "all" || item.type === activeType;
-    const text = `${item.name} ${item.description} ${item.author}`.toLowerCase();
+    const text = `${item.name} ${item.description} ${item.author} ${TYPE_LABELS[item.type]}`.toLowerCase();
     return typeOk && text.includes(q);
   });
 
@@ -38,15 +49,25 @@ function render() {
     card.querySelector(".by").textContent = `by ${item.author}`;
     card.querySelector(".desc").textContent = item.description;
     card.querySelector("a").href = item.source;
-    card.querySelector(".btn").addEventListener("click", () => addToClaude(item));
+    const btn = card.querySelector(".btn");
+    btn.addEventListener("click", () => addToClaude(item, btn));
     grid.appendChild(card);
   }
 }
 
 // Copy the install command(s) and show where to paste them.
-async function addToClaude(item) {
+async function addToClaude(item, btn) {
   currentCommand = item.steps.join("\n");
-  await copy(currentCommand);
+  const ok = await copy(currentCommand);
+
+  if (btn) {
+    btn.textContent = ok ? "Copied ✓" : "Add to Claude";
+    setTimeout(() => (btn.textContent = "Add to Claude"), 1600);
+  }
+
+  const copied = document.getElementById("modal-copied");
+  copied.textContent = ok ? "✓ Copied to your clipboard" : "Copy the command below (your browser blocked auto-copy).";
+  copied.classList.toggle("warn", !ok);
 
   document.getElementById("modal-title").textContent = `Add ${item.name}`;
   document.getElementById("modal-cmd").textContent = currentCommand;
@@ -65,20 +86,35 @@ async function addToClaude(item) {
       "Press Enter, then restart Claude Code. Some connectors will ask you to sign in.";
   }
 
+  lastFocus = document.activeElement;
   modal.hidden = false;
+  document.getElementById("copy-again").focus();
 }
 
+function closeModal() {
+  if (modal.hidden) return;
+  modal.hidden = true;
+  if (lastFocus) lastFocus.focus();
+}
+
+// Returns true if the text really reached the clipboard.
 async function copy(text) {
   try {
     await navigator.clipboard.writeText(text);
+    return true;
   } catch {
     // Fallback for older browsers or pages opened as a local file.
     const box = document.createElement("textarea");
     box.value = text;
+    box.setAttribute("readonly", "");
+    box.style.position = "fixed";
+    box.style.opacity = "0";
     document.body.appendChild(box);
     box.select();
-    document.execCommand("copy");
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch { ok = false; }
     box.remove();
+    return ok;
   }
 }
 
@@ -86,16 +122,36 @@ async function copy(text) {
 search.addEventListener("input", render);
 
 tabs.addEventListener("click", (e) => {
-  if (e.target.tagName !== "BUTTON") return;
-  tabs.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
-  e.target.classList.add("active");
-  activeType = e.target.dataset.type;
+  const b = e.target.closest("button");
+  if (!b) return;
+  tabs.querySelectorAll("button").forEach((x) => x.classList.remove("active"));
+  b.classList.add("active");
+  activeType = b.dataset.type;
   render();
 });
 
-document.getElementById("copy-again").addEventListener("click", () => copy(currentCommand));
-document.getElementById("close").addEventListener("click", () => (modal.hidden = true));
-modal.addEventListener("click", (e) => { if (e.target === modal) modal.hidden = true; });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") modal.hidden = true; });
+document.getElementById("clear").addEventListener("click", () => {
+  search.value = "";
+  tabs.querySelector('[data-type="all"]').click();
+  search.focus();
+});
 
+const copyAgain = document.getElementById("copy-again");
+copyAgain.addEventListener("click", async () => {
+  const ok = await copy(currentCommand);
+  copyAgain.textContent = ok ? "Copied ✓" : "Copy failed, select the text above";
+  setTimeout(() => (copyAgain.textContent = "Copy again"), 1600);
+});
+document.getElementById("close").addEventListener("click", closeModal);
+modal.addEventListener("click", (e) => { if (e.target === modal) closeModal(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") closeModal();
+  // Press "/" anywhere to jump to the search box.
+  if (e.key === "/" && document.activeElement !== search && modal.hidden) {
+    e.preventDefault();
+    search.focus();
+  }
+});
+
+updateTabCounts();
 render();

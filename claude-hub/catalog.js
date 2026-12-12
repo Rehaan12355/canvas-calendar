@@ -57,6 +57,31 @@ const CATALOG = [
     source: "https://github.com/anthropics/claude-code/tree/main/plugins",
   },
 
+  {
+    name: "Code Review",
+    type: "plugin",
+    author: "Anthropic",
+    description: "Run /code-review to get a careful second opinion on your changes before you merge.",
+    where: "claude",
+    steps: [
+      "/plugin marketplace add anthropics/claude-code",
+      "/plugin install code-review@claude-code-plugins",
+    ],
+    source: "https://github.com/anthropics/claude-code/tree/main/plugins",
+  },
+  {
+    name: "Security Guidance",
+    type: "plugin",
+    author: "Anthropic",
+    description: "Warns Claude about risky code patterns (like injection bugs) while it edits files.",
+    where: "claude",
+    steps: [
+      "/plugin marketplace add anthropics/claude-code",
+      "/plugin install security-guidance@claude-code-plugins",
+    ],
+    source: "https://github.com/anthropics/claude-code/tree/main/plugins",
+  },
+
   // ---------- Skills ----------
   {
     name: "Document Skills",
@@ -83,6 +108,19 @@ const CATALOG = [
     source: "https://github.com/anthropics/skills",
   },
 
+  {
+    name: "Claude API",
+    type: "skill",
+    author: "Anthropic",
+    description: "Teaches Claude the latest Claude API and SDK details so it builds AI apps correctly.",
+    where: "claude",
+    steps: [
+      "/plugin marketplace add anthropics/skills",
+      "/plugin install claude-api@anthropic-agent-skills",
+    ],
+    source: "https://github.com/anthropics/skills",
+  },
+
   // ---------- MCP servers (connect Claude to other apps) ----------
   {
     name: "Playwright",
@@ -90,7 +128,7 @@ const CATALOG = [
     author: "Microsoft",
     description: "Gives Claude a web browser it can click, type and take screenshots in.",
     where: "terminal",
-    steps: ["claude mcp add playwright npx @playwright/mcp@latest"],
+    steps: ["claude mcp add playwright -- npx @playwright/mcp@latest"],
     source: "https://github.com/microsoft/playwright-mcp",
   },
   {
