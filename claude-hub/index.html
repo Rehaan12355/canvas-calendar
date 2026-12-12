@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Claude Hub: add plugins, skills and connectors in one click</title>
+  <meta name="description" content="Find plugins, skills and connectors for Claude. One click copies the install command." />
+  <meta property="og:title" content="Claude Hub" />
+  <meta property="og:description" content="Add plugins, skills and connectors to Claude in one click." />
+  <meta name="theme-color" content="#faf9f5" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23c96442'/%3E%3Ctext x='50' y='70' font-size='60' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='700'%3EH%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="hero">
+    <p class="eyebrow">For Claude Code</p>
+    <h1>Claude Hub</h1>
+    <p class="lead">Find plugins, skills and connectors for Claude. Click <strong>Add to Claude</strong>, then paste. No GitHub digging needed.</p>
+    <ol class="steps">
+      <li><span>1</span>Find what you need</li>
+      <li><span>2</span>Click <strong>Add to Claude</strong></li>
+      <li><span>3</span>Paste and press Enter</li>
+    </ol>
+    <div class="search-wrap">
+      <input id="search" type="search" placeholder="Search, e.g. notion, git, pdf…" aria-label="Search" autocomplete="off" />
+      <kbd class="kbd" aria-hidden="true">/</kbd>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button data-type="all" class="active">All</button>
+      <button data-type="plugin">Plugins</button>
+      <button data-type="skill">Skills</button>
+      <button data-type="mcp" title="MCP servers">Connectors</button>
+    </nav>
+  </header>
+
+  <main>
+    <div id="grid" class="grid"></div>
+    <div id="empty" class="empty" hidden>
+      <p>Nothing matches that search.</p>
+      <button id="clear" class="btn secondary">Show everything</button>
+    </div>
+  </main>
+
+  <!-- Pop-up shown after clicking "Add to Claude" -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <button class="close" id="close" aria-label="Close">×</button>
+      <h2 id="modal-title"></h2>
+      <p class="copied" id="modal-copied"></p>
+      <p id="modal-where"></p>
+      <pre id="modal-cmd"></pre>
+      <button id="copy-again" class="btn secondary">Copy again</button>
+      <p class="hint" id="modal-hint"></p>
+    </div>
+  </div>
+
+  <footer>
+    A community project, not made by Anthropic. Always check the source before installing anything.
+  </footer>
+
+  <script src="catalog.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
